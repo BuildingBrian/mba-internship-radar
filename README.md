@@ -1,3 +1,7 @@
+<div align="center">
+  <a href="https://github.com/BuildingBrian"><img src=".github/arcade/banner.svg" width="100%" alt="Internship Radar: about 165 job boards, one morning alert. A BuildingBrian project."></a>
+</div>
+
 # Internship Radar
 
 A free radar for your MBA internship search. Tell it your industries, roles, dream companies and
@@ -112,3 +116,12 @@ not company job boards. When Claude finishes it hands you `my-radar.json`; take 
 - **Stop it?** GitHub → Actions → Internship Radar → ··· → Disable workflow.
 
 Built by Brian Arévalo (Haas FTMBA '28). MIT license: copy it, change it, share it.
+
+<p align="center">
+  <a href="https://github.com/BuildingBrian"><img src=".github/arcade/btn-stages.svg" alt="Back to stage select: github.com/BuildingBrian"></a>
+  <a href="https://buildingbrian.github.io/BuildingBrian/"><img src=".github/arcade/btn-play.svg" alt="Play Vapor Strike, the arcade game behind the profile"></a>
+</p>
+
+<div align="center">
+  <a href="https://github.com/BuildingBrian"><img src=".github/arcade/footer.svg" width="100%" alt="Thank you for playing. A BuildingBrian project."></a>
+</div>
