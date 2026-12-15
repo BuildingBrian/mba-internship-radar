@@ -3,9 +3,12 @@ import email
 import email.policy
 import json
 import os
-import tempfile
 import sys
+import tempfile
+import threading
 import unittest
+from datetime import datetime, timedelta
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 import radar  # noqa: E402
@@ -182,7 +185,7 @@ class NoInternet(unittest.TestCase):
                "unreachable": False}
         d = radar.digest({"name": "Alex"}, res)
         self.assertIn("2 boards checked", d)
-        self.assertIn("Could not read: Stripe", d)
+        self.assertIn("Could not read 1 of 2 boards: Stripe", d)
 
 
 class December(unittest.TestCase):
@@ -220,6 +223,53 @@ class December(unittest.TestCase):
             with open(p, "w") as fh:  # a tracker made by the November version
                 fh.write("found,company,role,link,source,deadline,status,notes\n2026-11-12,Acme,PM Intern,https://x/9,CMG,,Applied,hi\n")
             self.assertEqual((radar.load_tracker(p)[0]["notes"], radar.load_tracker(p)[0]["posting"]), ("hi", ""))
+
+    def test_by_hand_list_takes_turns(self):
+        man = [{"name": f"C{i}", "ats": "manual"} for i in range(20)] + [{"name": "Dream", "ats": "manual", "dream": True}]
+        res = {"matches": [], "failed": [f"B{i} (HTTPError)" for i in range(12)], "checked": 30, "manual": man, "at": "", "emails": 0, "unreachable": False}
+        days = [radar.digest({"name": "T"}, res, today=datetime(2026, 12, 14) + timedelta(days=7 * w)) for w in range(3)]
+        self.assertTrue(all("Dream" in d and "B11" in d for d in days))
+        self.assertTrue(all(any(f"• C{i}:" in d for d in days) for i in range(20)))
+
+    def test_workday_refusal_stops_quickly(self):
+        calls = []
+
+        class Server(BaseHTTPRequestHandler):
+            def do_POST(self):
+                calls.append(self.path)
+                self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                ok = "/good/" in self.path and calls.count(self.path) == 1
+                body = json.dumps({"total": 40, "jobPostings": [{"title": f"MBA Intern {i}", "externalPath": f"/job/{i}"} for i in range(20)]}).encode() if ok else b""
+                self.send_response(200 if ok else 429)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            do_GET = do_POST
+
+            def log_message(self, *a):
+                pass
+
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), Server)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        real, gap, wait = radar._wd, radar.WORKDAY["gap"], radar.WORKDAY["wait"]
+        radar._wd = lambda c: f"http://127.0.0.1:{srv.server_port}/myworkdayjobs.com"
+        radar.WORKDAY.update(gap=0, wait=0)
+        try:
+            def scan(names):
+                prof = {"term": "Summer 2027", "min_score": 1, "companies": [{"name": n, "ats": "workday", "tenant": n, "pod": "x", "site": "s"} for n in names]}
+                return radar.scan(prof, {}, workers=1)
+            res = scan(["good"])
+            self.assertEqual((res["partly"], res["failed"]), (["good"], []))  # the first page is kept
+            calls.clear()
+            res = scan([f"bad{i}" for i in range(38)])
+            self.assertEqual(len(res["failed"]), 38)
+            self.assertLessEqual(len(calls), 10)  # it stops asking instead of trying all 38 boards
+        finally:
+            srv.shutdown()
+            srv.server_close()
+            radar._wd = real
+            radar.WORKDAY.update(gap=gap, wait=wait, refused=0)
 
     def test_telegram_is_gone(self):
         self.assertNotIn("telegram", radar.CHANNELS)

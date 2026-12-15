@@ -69,7 +69,9 @@ class Redirects(urllib.request.HTTPRedirectHandler):
 
 
 OPEN = urllib.request.build_opener(urllib.request.HTTPSHandler(context=CTX), Redirects).open
-WORKDAY = threading.Lock()  # Workday refuses bursts, so its boards are read one request at a time
+# Workday refuses bursts: space its requests out, and once it keeps refusing, stop asking for this run
+WORKDAY = {"lock": threading.Lock(), "gap": 0.5, "wait": 5, "refused": 0, "limit": 4}
+PARTLY = set()  # boards that were cut off midway in this run
 CERT_HELP = ("Python cannot verify HTTPS certificates on this computer. On a Mac, open your Python "
              "folder in Applications and double-click 'Install Certificates.command', or run "
              "'pip3 install certifi', then try again.")
@@ -81,23 +83,32 @@ def fetch(url, data=None, timeout=30, retries=2, headers=None):
     if body is not None:
         h["Content-Type"] = "application/json"
     h.update(headers or {})
-    last = None
+    last, wd = None, "myworkdayjobs.com" in url
     for attempt in range(retries + 1):
+        if wd:
+            if WORKDAY["refused"] >= WORKDAY["limit"]:
+                raise last or ConnectionRefusedError("Workday is refusing requests right now")
+            with WORKDAY["lock"]:
+                time.sleep(WORKDAY["gap"])
         try:
             req = urllib.request.Request(url, data=body, headers=h, method="POST" if body else "GET")
-            if "myworkdayjobs.com" in url:
-                with WORKDAY:
-                    time.sleep(1 + 5 * attempt)
             with OPEN(req, timeout=timeout) as r:
                 raw = r.read()
                 if r.headers.get("Content-Encoding") == "gzip":
                     raw = gzip.decompress(raw)
+                if wd:
+                    WORKDAY["refused"] = 0
                 return raw.decode("utf-8", "replace")
         except urllib.error.HTTPError as e:
             last = e
             e.close()
             if e.code in NO_RETRY:
                 break
+            if wd and e.code == 429:
+                if attempt:
+                    WORKDAY["refused"] += 1
+                    break
+                time.sleep(WORKDAY["wait"])
         except urllib.error.URLError as e:
             if isinstance(e.reason, ssl.SSLCertVerificationError):
                 raise SystemExit(CERT_HELP) from None
@@ -184,7 +195,13 @@ def workday(c, q):
     api = f"{base}/wday/cxs/{c['tenant']}/{c['site']}/jobs"
     for term in c.get("queries") or q:
         for page in range(4):
-            d = get_json(api, data={"appliedFacets": {}, "limit": 20, "offset": page * 20, "searchText": term}, timeout=45)
+            try:
+                d = get_json(api, data={"appliedFacets": {}, "limit": 20, "offset": page * 20, "searchText": term}, timeout=45)
+            except (urllib.error.HTTPError, ConnectionRefusedError):
+                if not out:
+                    raise
+                PARTLY.add(c["name"])  # keep what was read before Workday cut us off
+                return out
             if not isinstance(d.get("total"), int):
                 raise ValueError("workday: unexpected response")
             posts = d.get("jobPostings") or []
@@ -673,6 +690,8 @@ def scan(prof, state, workers=12):
         auto.append({"name": "Haas CMG", "ats": "cmg"})
 
     live = {}
+    PARTLY.clear()
+    WORKDAY["refused"] = 0
 
     def one(c):
         try:
@@ -728,7 +747,7 @@ def scan(prof, state, workers=12):
     matches.sort(key=lambda h: (not h["new"], -h["score"], h["company"]))
     manual = [c for c in prof.get("companies", []) if c.get("ats") == "manual"]
     return {"matches": matches, "failed": failed, "checked": len(auto), "manual": manual, "at": now,
-            "emails": len(mail_jobs), "unreachable": unreachable, "live": live}
+            "emails": len(mail_jobs), "unreachable": unreachable, "live": live, "partly": sorted(PARTLY)}
 
 
 TRACK = ["found", "company", "role", "link", "source", "deadline", "status", "notes", "posting"]
@@ -811,10 +830,15 @@ def digest(prof, res, today=None, top_old=5, max_new=15):
             lines += row(i, m)
         lines.append("")
     if res["failed"] and not down:
-        lines.append("Could not read: " + ", ".join(res["failed"][:8]))
+        lines.append(f"Could not read {len(res['failed'])} of {res['checked']} boards: " + ", ".join(res["failed"]))
+    if res.get("partly"):
+        lines.append("Only partly read (Workday asked the radar to slow down): " + ", ".join(res["partly"]))
     if res["manual"] and today.weekday() == 0:
+        # dream companies every week, the others eight at a time so each one comes up
+        dream, rest = [c for c in res["manual"] if c.get("dream")], [c for c in res["manual"] if not c.get("dream")]
+        turn = today.isocalendar()[1] * 8 % len(rest) if len(rest) > 8 else 0
         lines.append("Check by hand this week (own career sites):")
-        lines += [f"• {c['name']}: {c.get('url') or 'search their careers page'}" for c in res["manual"][:8]]
+        lines += [f"• {c['name']}: {c.get('url') or 'search their careers page'}" for c in dream + (rest[turn:] + rest[:turn])[:8]]
     return "\n".join(lines).rstrip() + "\n"
 
 
