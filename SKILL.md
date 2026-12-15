@@ -1,6 +1,6 @@
 ---
 name: internship-radar
-description: Sets up and runs a personal internship or job radar for MBA students. Asks about target industries, roles, dream companies, locations and visa needs; checks about 165 company job boards plus the user's LinkedIn, Handshake and CMG job-alert emails; and sends new matches by email, iMessage or a Google Sheet tracker (also WhatsApp, Slack, Discord, phone push). Use when someone says "set up my internship radar", "run my radar", "what's new on my radar", "add a company to my radar", "add CMG/LinkedIn/Handshake", "add these postings to my tracker", or "change how my radar alerts me".
+description: Sets up and runs a personal internship or job radar for MBA students. Asks about target industries, roles, dream companies, locations and visa needs; checks 165 company job boards plus the user's LinkedIn, Handshake and CMG job-alert emails; and sends new matches by email, iMessage or a Google Sheet tracker (also WhatsApp, Slack, Discord, phone push). Use when someone says "set up my internship radar", "run my radar", "what's new on my radar", "add a company to my radar", "add CMG/LinkedIn/Handshake", "add these postings to my tracker", or "change how my radar alerts me".
 ---
 
 # Internship Radar

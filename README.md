@@ -1,11 +1,11 @@
 <div align="center">
-  <a href="https://github.com/BuildingBrian"><img src=".github/arcade/banner.svg" width="100%" alt="Internship Radar: about 165 job boards, one morning alert. A BuildingBrian project."></a>
+  <a href="https://github.com/BuildingBrian"><img src=".github/arcade/banner.svg" width="100%" alt="Internship Radar: 165 job boards, one morning alert. A BuildingBrian project."></a>
 </div>
 
 # Internship Radar
 
 A free radar for your MBA internship search. Tell it your industries, roles, dream companies and
-cities. Each morning it checks about 165 company job boards, plus your LinkedIn, Handshake and CMG
+cities. Each morning it checks 165 company job boards, plus your LinkedIn, Handshake and CMG
 alerts, and sends you only the new postings that fit: by email, iMessage, or straight into a
 Google Sheet that doubles as your application tracker.
 
@@ -91,10 +91,10 @@ not company job boards. When Claude finishes it hands you `my-radar.json`; take 
   the cmg tool, or a paste into Claude, with ready-made prompts.
 
 ## What it covers, and what it doesn't
-- **Job boards:** 166 company boards checked automatically across 13 industries: tech, AI,
+- **Job boards:** 165 company boards checked automatically across 13 industries: tech, AI,
   robotics, defense, aerospace, fintech, climate, media, healthcare, consumer, consulting, finance
   and impact. Add any company with `python3 scripts/radar.py add "Company" company.com`.
-- **Check by hand:** 77 more companies. Most banks, McKinsey, BCG and Bain, and Google, Microsoft,
+- **Check by hand:** 84 more companies. Most banks, McKinsey, BCG and Bain, and Google, Microsoft,
   Apple and Meta post on their own sites. The radar lists them every Monday with links.
 - **LinkedIn, Handshake, CMG:** through their own alert emails and the cmg tool, never by signing in.
 - It never applies for you. CMG stays the main source for on-campus recruiting and firm deadlines.
@@ -109,6 +109,11 @@ not company job boards. When Claude finishes it hands you `my-radar.json`; take 
 
 ## Common questions
 - **Cost?** Free. GitHub's free plan covers daily runs.
+- **Some boards failed on GitHub?** Workday, which many large companies use, often refuses GitHub's
+  servers. The digest names every board it could not read. Run the radar on your own computer to
+  reach those.
+- **Where is my tracker?** `my-tracker.csv`. New matches are added on every run, and postings that
+  were taken down are marked Closed. Your status and notes are never changed.
 - **"No job board could be reached"?** You ran it in the Claude app, whose sandbox can't reach
   job sites. Your profile is fine: run the radar on GitHub or in Claude Code.
 - **Too many or too few results?** Change `min_score`, or tell Claude "fewer results".

@@ -1,5 +1,5 @@
 {
- "_note": "Starter companies by industry for Internship Radar. 'ats' entries were checked live on 2026-11-10; 'manual' entries post on their own career sites and are listed to check by hand. Add any company with: python3 scripts/radar.py add \"Company\" company.com",
+ "_note": "Starter companies by industry for Internship Radar. 'ats' entries were checked live on 2026-12-14; 'manual' entries post on their own career sites and are listed to check by hand. Add any company with: python3 scripts/radar.py add \"Company\" company.com",
  "roles": {
   "product management": [
    "product manag",
@@ -288,8 +288,8 @@
    "companies": [
     {
      "name": "Uber",
-     "ats": "smartrecruiters",
-     "token": "Uber"
+     "ats": "manual",
+     "url": "https://www.uber.com/us/en/careers/"
     },
     {
      "name": "Lyft",
@@ -396,13 +396,8 @@
     },
     {
      "name": "ServiceNow",
-     "ats": "smartrecruiters",
-     "token": "ServiceNow",
-     "queries": [
-      "intern",
-      "MBA",
-      "Summer 2027"
-     ]
+     "ats": "manual",
+     "url": "https://careers.servicenow.com/jobs/"
     },
     {
      "name": "CrowdStrike",
@@ -532,19 +527,15 @@
      "token": "databricks"
     },
     {
-     "name": "xAI",
+     "name": "SpaceXAI (xAI and Cursor)",
      "ats": "greenhouse",
-     "token": "xai"
+     "token": "spacex",
+     "only": "\\b(SpaceXAI|xAI|Grok|Cursor)\\b"
     },
     {
      "name": "Perplexity",
      "ats": "ashby",
      "token": "perplexity"
-    },
-    {
-     "name": "Anysphere (Cursor)",
-     "ats": "ashby",
-     "token": "cursor"
     },
     {
      "name": "Cohere",
@@ -575,6 +566,41 @@
      "name": "Mistral AI",
      "ats": "ashby",
      "token": "mistral.ai"
+    },
+    {
+     "name": "Legora",
+     "ats": "ashby",
+     "token": "legora"
+    },
+    {
+     "name": "ElevenLabs",
+     "ats": "ashby",
+     "token": "elevenlabs"
+    },
+    {
+     "name": "Lovable",
+     "ats": "ashby",
+     "token": "lovable"
+    },
+    {
+     "name": "Decagon",
+     "ats": "ashby",
+     "token": "decagon"
+    },
+    {
+     "name": "Clay",
+     "ats": "ashby",
+     "token": "claylabs"
+    },
+    {
+     "name": "Abridge",
+     "ats": "ashby",
+     "token": "abridge"
+    },
+    {
+     "name": "Intercom",
+     "ats": "greenhouse",
+     "token": "intercom"
     }
    ]
   },
@@ -843,8 +869,8 @@
     },
     {
      "name": "Shield AI",
-     "ats": "lever",
-     "token": "shieldai"
+     "ats": "ashby",
+     "token": "shield"
     },
     {
      "name": "Voyager Technologies",
@@ -1051,8 +1077,8 @@
     },
     {
      "name": "Merlin Labs",
-     "ats": "lever",
-     "token": "merlinlabs"
+     "ats": "manual",
+     "url": "https://merlinlabs.com/careers"
     },
     {
      "name": "Boeing",
@@ -1486,13 +1512,13 @@
     },
     {
      "name": "Gap Inc.",
-     "ats": "smartrecruiters",
-     "token": "GapInc"
+     "ats": "manual",
+     "url": "https://jobs.gapinc.com/"
     },
     {
      "name": "L'Oréal",
-     "ats": "smartrecruiters",
-     "token": "LOrAl"
+     "ats": "manual",
+     "url": "https://careers.loreal.com/en_US/jobs"
     },
     {
      "name": "Unilever",
@@ -1510,8 +1536,8 @@
     },
     {
      "name": "Kimberly-Clark",
-     "ats": "smartrecruiters",
-     "token": "KimberlyClark"
+     "ats": "manual",
+     "url": "https://careers.kimberly-clark.com/"
     },
     {
      "name": "The Coca-Cola Company",
@@ -1886,8 +1912,8 @@
    "companies": [
     {
      "name": "Spotify",
-     "ats": "lever",
-     "token": "spotify"
+     "ats": "manual",
+     "url": "https://www.lifeatspotify.com/jobs"
     },
     {
      "name": "Roblox",
@@ -2042,6 +2068,60 @@
      "url": "https://echoinggreen.org"
     }
    ]
+  }
+ },
+ "moved": {
+  "smartrecruiters:Uber": {
+   "name": "Uber",
+   "ats": "manual",
+   "url": "https://www.uber.com/us/en/careers/"
+  },
+  "greenhouse:xai": {
+   "name": "SpaceXAI (xAI and Cursor)",
+   "ats": "greenhouse",
+   "token": "spacex",
+   "only": "\\b(SpaceXAI|xAI|Grok|Cursor)\\b"
+  },
+  "ashby:cursor": {
+   "name": "SpaceXAI (xAI and Cursor)",
+   "ats": "greenhouse",
+   "token": "spacex",
+   "only": "\\b(SpaceXAI|xAI|Grok|Cursor)\\b"
+  },
+  "lever:shieldai": {
+   "name": "Shield AI",
+   "ats": "ashby",
+   "token": "shield"
+  },
+  "lever:merlinlabs": {
+   "name": "Merlin Labs",
+   "ats": "manual",
+   "url": "https://merlinlabs.com/careers"
+  },
+  "lever:spotify": {
+   "name": "Spotify",
+   "ats": "manual",
+   "url": "https://www.lifeatspotify.com/jobs"
+  },
+  "smartrecruiters:ServiceNow": {
+   "name": "ServiceNow",
+   "ats": "manual",
+   "url": "https://careers.servicenow.com/jobs/"
+  },
+  "smartrecruiters:GapInc": {
+   "name": "Gap Inc.",
+   "ats": "manual",
+   "url": "https://jobs.gapinc.com/"
+  },
+  "smartrecruiters:LOrAl": {
+   "name": "L'Oréal",
+   "ats": "manual",
+   "url": "https://careers.loreal.com/en_US/jobs"
+  },
+  "smartrecruiters:KimberlyClark": {
+   "name": "Kimberly-Clark",
+   "ats": "manual",
+   "url": "https://careers.kimberly-clark.com/"
   }
  }
 }

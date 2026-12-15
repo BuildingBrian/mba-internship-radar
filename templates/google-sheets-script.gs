@@ -13,7 +13,9 @@ function doPost(e) {
       .requireValueInList(['New', 'Interested', 'Applied', 'Interview', 'Offer', 'Not for me'], true).build());
   }
   const data = JSON.parse(e.postData.contents || '{}');
-  const rows = (data.rows || []).map(r => [r.found, r.score, r.company, r.title, r.location, r.posted, r.flags, r.url, r.source, 'New', '']);
-  if (rows.length) sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+  const last = sheet.getLastRow();
+  const have = new Set(last > 1 ? sheet.getRange(2, 8, last - 1, 1).getValues().map(r => r[0]) : []);  // column H: Link
+  const rows = (data.rows || []).filter(r => !r.url || !have.has(r.url)).map(r => [r.found, r.score, r.company, r.title, r.location, r.posted, r.flags, r.url, r.source, 'New', '']);
+  if (rows.length) sheet.getRange(last + 1, 1, rows.length, rows[0].length).setValues(rows);
   return ContentService.createTextOutput(JSON.stringify({ ok: true, added: rows.length })).setMimeType(ContentService.MimeType.JSON);
 }

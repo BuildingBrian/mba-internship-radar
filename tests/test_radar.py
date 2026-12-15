@@ -3,6 +3,7 @@ import email
 import email.policy
 import json
 import os
+import tempfile
 import sys
 import unittest
 
@@ -182,6 +183,46 @@ class NoInternet(unittest.TestCase):
         d = radar.digest({"name": "Alex"}, res)
         self.assertIn("2 boards checked", d)
         self.assertIn("Could not read: Stripe", d)
+
+
+class December(unittest.TestCase):
+    """Fixes from the 2026-12-14 check of every board and feature."""
+
+    def test_linkedin_email_with_sections(self):
+        link = "https://www.linkedin.com/comm/jobs/view/{}/?x=1"
+        mail = ("Your job alert for MBA intern\n\nTop job picks for you\n\nMBA Product Intern\nAcme\nSan Francisco, CA\nView job: " + link.format(111111)
+                + "\n\n---------------------------\n\nJobs similar to ones you viewed\n\nStrategy Intern, MBA\nGlobex\nNew York, NY\nView job: " + link.format(222222) + "\n")
+        got = [(j["title"], j["company"], j["location"]) for j in radar.parse_alert_text(mail, "linkedin")]
+        self.assertEqual(got, [("MBA Product Intern", "Acme", "San Francisco, CA"), ("Strategy Intern, MBA", "Globex", "New York, NY")])
+
+    def test_moved_boards_are_updated_in_old_profiles(self):
+        prof = {"companies": [{"name": "xAI", "ats": "greenhouse", "token": "xai"}, {"name": "Anysphere (Cursor)", "ats": "ashby", "token": "cursor", "dream": True},
+                              {"name": "Shield AI", "ats": "lever", "token": "shieldai"}, {"name": "Stripe", "ats": "greenhouse", "token": "stripe"}]}
+        self.assertEqual(len(radar.follow_moves(prof)), 3)
+        self.assertEqual([c["token"] for c in prof["companies"]], ["spacex", "shield", "stripe"])
+        self.assertEqual(radar.follow_moves(prof), [])
+
+    def test_tracker_fills_itself_and_marks_closed(self):
+        m = {"new": True, "url": "https://x/1", "company": "Acme", "title": "=Intern", "flags": ["deadline 2027-01-10"], "source": "job board"}
+        rows = []
+        radar.update_tracker(rows, {"matches": [m], "live": {"Acme": {"https://x/1"}}}, "2026-12-14")
+        radar.update_tracker(rows, {"matches": [m], "live": {"Acme": {"https://x/1"}}}, "2026-12-15")
+        self.assertEqual((len(rows), rows[0]["deadline"], rows[0]["posting"]), (1, "2027-01-10", "Open"))
+        rows[0]["status"] = "Applied"
+        self.assertEqual(radar.update_tracker(rows, {"matches": [], "live": {"Acme": {"https://x/2"}}}, "2026-12-16"), [])
+        self.assertEqual(radar.update_tracker(rows, {"matches": [], "live": {}}, "2026-12-17"), [])  # board not read: no change
+        self.assertEqual(len(radar.update_tracker(rows, {"matches": [], "live": {"Acme": {"https://x/2"}}}, "2026-12-18")), 1)
+        self.assertEqual((rows[0]["posting"], rows[0]["status"]), ("Closed 2026-12-18", "Applied"))
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "t.csv")
+            radar.save_tracker(p, rows)
+            self.assertEqual(radar.load_tracker(p), rows)
+            with open(p, "w") as fh:  # a tracker made by the November version
+                fh.write("found,company,role,link,source,deadline,status,notes\n2026-11-12,Acme,PM Intern,https://x/9,CMG,,Applied,hi\n")
+            self.assertEqual((radar.load_tracker(p)[0]["notes"], radar.load_tracker(p)[0]["posting"]), ("hi", ""))
+
+    def test_telegram_is_gone(self):
+        self.assertNotIn("telegram", radar.CHANNELS)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Internship Radar: watch company job boards for the internships or jobs you want, and get
-a short digest by email, Telegram, phone push (ntfy), iMessage, WhatsApp, Slack or Discord.
+a short digest by email, phone push (ntfy), iMessage, WhatsApp, Slack or Discord.
 
   python3 radar.py scan                    check every board in my-radar.json, print the digest
   python3 radar.py scan --send             ...and send it on the channels you set up
@@ -32,6 +32,7 @@ import smtplib
 import ssl
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -56,6 +57,19 @@ def _ssl_ctx():
 
 
 CTX = _ssl_ctx()
+
+
+class Redirects(urllib.request.HTTPRedirectHandler):
+    """Python before 3.11, which is what Macs come with, stops at a 308 redirect instead of following it."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return super().redirect_request(req, fp, 307 if code == 308 else code, msg, headers, newurl)
+
+    http_error_308 = urllib.request.HTTPRedirectHandler.http_error_302
+
+
+OPEN = urllib.request.build_opener(urllib.request.HTTPSHandler(context=CTX), Redirects).open
+WORKDAY = threading.Lock()  # Workday refuses bursts, so its boards are read one request at a time
 CERT_HELP = ("Python cannot verify HTTPS certificates on this computer. On a Mac, open your Python "
              "folder in Applications and double-click 'Install Certificates.command', or run "
              "'pip3 install certifi', then try again.")
@@ -71,13 +85,17 @@ def fetch(url, data=None, timeout=30, retries=2, headers=None):
     for attempt in range(retries + 1):
         try:
             req = urllib.request.Request(url, data=body, headers=h, method="POST" if body else "GET")
-            with urllib.request.urlopen(req, timeout=timeout, context=CTX) as r:
+            if "myworkdayjobs.com" in url:
+                with WORKDAY:
+                    time.sleep(1 + 5 * attempt)
+            with OPEN(req, timeout=timeout) as r:
                 raw = r.read()
                 if r.headers.get("Content-Encoding") == "gzip":
                     raw = gzip.decompress(raw)
                 return raw.decode("utf-8", "replace")
         except urllib.error.HTTPError as e:
             last = e
+            e.close()
             if e.code in NO_RETRY:
                 break
         except urllib.error.URLError as e:
@@ -126,7 +144,7 @@ def greenhouse(c, q):
     d = get_json(f"https://boards-api.greenhouse.io/v1/boards/{c['token']}/jobs?content=true", timeout=60)
     return [job(j["id"], j.get("title"), (j.get("location") or {}).get("name"), j.get("absolute_url"),
                 j.get("first_published") or j.get("updated_at") or "", text(j.get("content")))
-            for j in d.get("jobs", [])]
+            for j in d.get("jobs", []) if not c.get("only") or re.search(c["only"], f"{j.get('title')} {text(j.get('content'))}")]
 
 
 def lever(c, q):
@@ -296,25 +314,22 @@ def _body_text(msg):
 
 
 def parse_alert_text(plain, source):
-    """Plain-text job alerts (LinkedIn's layout): title, company, location, then a job link."""
-    jobs = []
-    for block in re.split(r"\n-{5,}\n", plain):
-        for kind, rx in JOB_LINKS:
-            m = rx.search(block)
-            if not m:
-                continue
-            before = block[:m.start()]
-            lines = [l.strip() for l in before.splitlines() if l.strip() and not NOT_TITLE.search(l.strip())]
-            lines = [l for l in lines if not l.lower().startswith(("view job", "apply with"))]
-            if not lines:
-                continue
-            title = lines[0]
-            company = lines[1] if len(lines) > 1 else ""
-            where = lines[2] if len(lines) > 2 else ""
-            j = job(f"{kind}-{m.group(1)}", title, where, CLEAN_LINK[kind].format(id=m.group(1)))
-            j["company"] = company
-            jobs.append(j)
-            break
+    """Plain-text job alerts (LinkedIn's layout): title, company, location, then a job link. Section
+    headings sit between postings, so only the three lines right above each link count."""
+    jobs, start = [], 0
+    links = sorted(((m.start(), m.end(), kind, m.group(1)) for kind, rx in JOB_LINKS for m in rx.finditer(plain)), key=lambda x: x[0])
+    for a, b, kind, jid in links:
+        before = re.split(r"\n\s*-{5,}\s*\n", plain[start:a])[-1]
+        start = b
+        block = [x for x in re.split(r"\n\s*\n", before) if any(l.strip() and not NOT_TITLE.search(l.strip()) for l in x.splitlines())]
+        lines = [l.strip() for x in block for l in x.splitlines() if l.strip() and not NOT_TITLE.search(l.strip())]
+        last = [l.strip() for l in block[-1].splitlines() if l.strip() and not NOT_TITLE.search(l.strip())] if block else []
+        lines = last if len(last) >= 2 else lines[-3:]
+        if not lines or any(x["id"] == f"{kind}-{jid}" for x in jobs):
+            continue
+        j = job(f"{kind}-{jid}", lines[0], lines[2] if len(lines) > 2 else "", CLEAN_LINK[kind].format(id=jid))
+        j["company"] = lines[1] if len(lines) > 1 else ""
+        jobs.append(j)
     return jobs
 
 
@@ -535,6 +550,20 @@ def resolve_dreams(prof, limit=10, today=None):
 
 # --- Matching -------------------------------------------------------------------
 
+def follow_moves(prof):
+    """Profiles keep their own copy of each board. When a company changes boards, update that copy."""
+    moved, names, out = load_industries().get("moved") or {}, [], []
+    for c in prof.get("companies", []):
+        new = moved.get(f"{c.get('ats')}:{c.get('token')}")
+        if new:
+            names.append(new["name"])
+            c = {**new, **({"dream": True} if c.get("dream") else {})}
+        if not any(_norm(x["name"]) == _norm(c["name"]) for x in out):
+            out.append(c)
+    prof["companies"] = out
+    return names
+
+
 def load_industries():
     with open(os.path.join(HERE, "..", "industries.json"), encoding="utf-8") as fh:
         return json.load(fh)
@@ -643,11 +672,15 @@ def scan(prof, state, workers=12):
     if prof.get("cmg_tool") and not any(c.get("ats") == "cmg" for c in auto):
         auto.append({"name": "Haas CMG", "ats": "cmg"})
 
+    live = {}
+
     def one(c):
         try:
             jobs = READERS[c["ats"]](c, q)
         except (Exception, SystemExit) as e:  # noqa: BLE001
             return c, None, f"{type(e).__name__}"
+        if jobs and c["ats"] in ("greenhouse", "lever", "ashby"):  # these list every open job
+            live[c["name"]] = {j["url"] for j in jobs}
         hits, details = [], 0
         for j in jobs:
             if c["ats"] in DETAIL and not j["desc"]:
@@ -679,12 +712,15 @@ def scan(prof, state, workers=12):
         results.append(({"name": "job-alert emails"}, hits if not mail_err or mail_jobs else None, mail_err if not mail_jobs else None))
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     seen = state.setdefault("seen", {})
-    matches, failed = [], []
+    matches, failed, urls = [], [], set()
     for c, hits, err in results:
         if err:
             failed.append(f"{c['name']} ({err})")
             continue
         for h in hits:
+            if h["url"] and h["url"] in urls:
+                continue  # one job on two companies' lists, such as SpaceX and SpaceXAI
+            urls.add(h["url"])
             key = f"{c['name']}|{h['id']}"
             h["new"] = key not in seen
             seen.setdefault(key, now)
@@ -692,7 +728,50 @@ def scan(prof, state, workers=12):
     matches.sort(key=lambda h: (not h["new"], -h["score"], h["company"]))
     manual = [c for c in prof.get("companies", []) if c.get("ats") == "manual"]
     return {"matches": matches, "failed": failed, "checked": len(auto), "manual": manual, "at": now,
-            "emails": len(mail_jobs), "unreachable": unreachable}
+            "emails": len(mail_jobs), "unreachable": unreachable, "live": live}
+
+
+TRACK = ["found", "company", "role", "link", "source", "deadline", "status", "notes", "posting"]
+
+
+def load_tracker(path):
+    if not os.path.exists(path):
+        return []
+    with open(path, newline="", encoding="utf-8-sig") as fh:
+        rows = [{k: r.get(k) or "" for k in TRACK} for r in csv.DictReader(fh)]
+    return [{k: v[1:] if v[:1] == "'" and v[1:2] in tuple("=+-@") else v for k, v in r.items()} for r in rows]
+
+
+def save_tracker(path, rows):
+    with open(path + ".tmp", "w", newline="", encoding="utf-8-sig") as fh:
+        w = csv.DictWriter(fh, TRACK)
+        w.writeheader()
+        for r in rows:  # a cell that starts with = + - @ would run as a formula in Excel
+            w.writerow({k: "'" + v if v[:1] in tuple("=+-@") else v for k, v in r.items()})
+    os.replace(path + ".tmp", path)
+
+
+def update_tracker(rows, res, today):
+    """Add new matches and mark postings that were taken down. Your status and notes are never changed.
+    Closed means missing from the company's full list on two checks in a row."""
+    have, closed = {r["link"] for r in rows if r["link"]}, []
+    for m in res["matches"]:
+        if m["new"] and m["url"] not in have:
+            deadline = next((f[9:] for f in m.get("flags") or [] if f.startswith("deadline ")), "")
+            rows.append({**dict.fromkeys(TRACK, ""), "found": today, "company": m["company"], "role": m["title"], "link": m["url"],
+                         "source": m.get("source", "job board"), "deadline": deadline, "status": "New", "posting": "Open"})
+    for r in rows:
+        links = res["live"].get(r["company"])
+        if not links or not r["link"] or not r["posting"] or r["posting"].startswith("Closed"):
+            continue
+        if r["link"] in links:
+            r["posting"] = "Open"
+        elif r["posting"] == "Open":
+            r["posting"] = "Missing once"
+        else:
+            r["posting"] = f"Closed {today}"
+            closed.append(r)
+    return closed
 
 
 def digest(prof, res, today=None, top_old=5, max_new=15):
@@ -751,7 +830,6 @@ CHANNELS = {
     "slack": ["RADAR_SLACK_WEBHOOK"],
     "discord": ["RADAR_DISCORD_WEBHOOK"],
     "push": ["RADAR_NTFY_TOPIC"],
-    "telegram": ["RADAR_TELEGRAM_BOT_TOKEN", "RADAR_TELEGRAM_CHAT_ID"],
 }
 
 
@@ -814,10 +892,6 @@ def send(channel, subject, body, dry=False, rows=None):
         with smtplib.SMTP_SSL(host, port, context=CTX, timeout=30) as s:
             s.login(E("RADAR_SMTP_USER"), E("RADAR_SMTP_PASSWORD"))
             s.sendmail(E("RADAR_SMTP_USER"), [a.strip() for a in E("RADAR_EMAIL_TO").split(",")], msg.as_string())
-    elif channel == "telegram":
-        for part in chunks(body, 3800):
-            post(f"https://api.telegram.org/bot{E('RADAR_TELEGRAM_BOT_TOKEN')}/sendMessage",
-                 data={"chat_id": E("RADAR_TELEGRAM_CHAT_ID"), "text": part, "disable_web_page_preview": True})
     elif channel == "push":
         server = E("RADAR_NTFY_SERVER", "https://ntfy.sh").rstrip("/")
         post(f"{server}/{E('RADAR_NTFY_TOPIC')}", raw=body[:3900].encode(), headers={"Title": subject.encode("ascii", "ignore").decode()})
@@ -911,12 +985,10 @@ def main(argv=None):
         row = {"company": a.args[0], "title": a.args[1], "url": a.args[2] if len(a.args) > 2 else "", "score": "",
                "location": "", "posted": "", "flags": [f"deadline {a.deadline}"] if a.deadline else [], "source": a.source}
         path = os.path.join(folder, "my-tracker.csv")
-        fresh = not os.path.exists(path)
-        with open(path, "a", newline="", encoding="utf-8") as fh:
-            w = csv.writer(fh)
-            if fresh:
-                w.writerow(["found", "company", "role", "link", "source", "deadline", "status", "notes"])
-            w.writerow([datetime.now().strftime("%Y-%m-%d"), row["company"], row["title"], row["url"], a.source, a.deadline, "New", ""])
+        rows = load_tracker(path)
+        rows.append({**dict.fromkeys(TRACK, ""), "found": datetime.now().strftime("%Y-%m-%d"), "company": row["company"], "role": row["title"],
+                     "link": row["url"], "source": a.source, "deadline": a.deadline, "status": "New"})
+        save_tracker(path, rows)
         msg = f"Added to my-tracker.csv: {row['company']}, {row['title']}"
         if "sheets" in configured(prof):
             print(send("sheets", "", "", a.dry, sheet_rows([row])))
@@ -941,6 +1013,10 @@ def main(argv=None):
             print("No channel is set up yet. See ALERTS.md.")
         return 0
 
+    moved = follow_moves(prof)
+    if moved:
+        write(prof_path, prof)
+        print("Updated job boards that moved: " + ", ".join(dict.fromkeys(moved)) + "\n")
     found = resolve_dreams(prof)
     if found is not None:
         write(prof_path, prof)
@@ -952,6 +1028,13 @@ def main(argv=None):
     body = digest(prof, res)
     with open(os.path.join(folder, "radar-latest.md"), "w", encoding="utf-8") as fh:
         fh.write(digest(prof, res, max_new=10**6, top_old=10**6))
+    if not res.get("unreachable"):
+        tracker = os.path.join(folder, "my-tracker.csv")
+        rows = load_tracker(tracker)
+        gone = [r for r in update_tracker(rows, res, datetime.now().strftime("%Y-%m-%d")) if r["status"].lower() not in ("not for me", "rejected")]
+        save_tracker(tracker, rows)
+        if gone:
+            body += "\nTAKEN DOWN\n" + "".join(f"- {r['company']}: {r['role']}" + (f" (you marked it {r['status']})" if r["status"] not in ("", "New") else "") + "\n" for r in gone)
     print(body)
     write(state_path, state)
     if res.get("unreachable"):
