@@ -111,8 +111,7 @@ not company job boards. When Claude finishes it hands you `my-radar.json`; take 
 ## Common questions
 - **Cost?** Free. GitHub's free plan covers daily runs.
 - **Some boards could not be read?** The digest names each one. Workday, which many large
-  companies use, sometimes refuses automatic checks, more often behind a VPN or after several checks
-  in a row. The next run tries again. Until then, open those companies' job pages yourself.
+  companies use, sometimes refuses automatic checks, especially behind a VPN. The next run tries again. Until then, open those companies' job pages yourself.
 - **My alert came late.** GitHub starts scheduled runs when it has room, often hours late. The radar
   tries three times overnight to make up for that, but some alerts will still arrive during the day.
   For an exact time, run it on your own computer, or click Run workflow whenever you want a check.
