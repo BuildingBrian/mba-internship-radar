@@ -84,15 +84,19 @@ function build() {
   lines.push(`- Visa sponsorship needed: ${prof.needs_sponsorship ? "yes" : "no"}`);
   lines.push(`- Alerts: ${chanLabel.length ? chanLabel.join(" and ") : "none yet"}${chans.length ? ", " + when : ""}`);
   lines.push(`- Also watch: ${state.sources.length ? state.sources.map(s => SRC.find(x => x[0] === s)[1]).join(", ") : "nothing else"}`);
-  const utc = (+h + 7) % 24;
-  const cron = `cron: "0 ${utc} * * ${days === "weekdays" ? "1-5" : "*"}"`;
-  return {prof, text: lines.join("\n"), cron, auto: companies.filter(c => c.ats !== "manual").length, hand: companies.filter(c => c.ats === "manual").length};
+  // GitHub starts scheduled runs late, so try 10, 7 and 4 hours before the chosen time
+  const wk = days === "weekdays", tries = [h - 10, h - 7, h - 4], before = tries.filter(x => x < 0).map(x => x + 24), same = tries.filter(x => x >= 0);
+  const line = (hrs, d) => hrs.length ? [`- cron: "17 ${hrs.join(",")} * * ${wk ? d : "*"}"\n  timezone: "America/Los_Angeles"`] : [];
+  const cron = [...line(before, "0-4"), ...line(same, "1-5")].join("\n");
+  return {prof, text: lines.join("\n"), cron, when, auto: companies.filter(c => c.ats !== "manual").length, hand: companies.filter(c => c.ats === "manual").length};
 }
 function update() {
   const b = build();
   $("claude-text").textContent = b.text;
   $("file-text").textContent = JSON.stringify(b.prof, null, 1);
-  $("cron-note").textContent = `Schedule line for radar.yml: ${b.cron}. GitHub runs on UTC, so in winter it arrives an hour earlier.`;
+  $("cron-note").textContent = $("time").value === "7" && $("days").value === "weekdays"
+    ? "Your copy is already set for weekday mornings. GitHub often starts hours late, so it tries three times overnight."
+    : `For ${b.when}, replace the schedule lines in .github/workflows/radar.yml with these. GitHub often starts hours late, so it tries three times beforehand.\n\n${b.cron}`;
   $("n-auto").textContent = b.auto; $("n-hand").textContent = b.hand; $("n-roles").textContent = b.prof.roles.length;
   const notes = state.industries.map(k => IND[k].note).filter(Boolean);
   $("ind-note").textContent = notes.join(" ");

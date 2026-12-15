@@ -741,7 +741,7 @@ def scan(prof, state, workers=12):
                 continue  # one job on two companies' lists, such as SpaceX and SpaceXAI
             urls.add(h["url"])
             key = f"{c['name']}|{h['id']}"
-            h["new"] = key not in seen
+            h["key"], h["new"] = key, key not in seen
             seen.setdefault(key, now)
             matches.append(h)
     matches.sort(key=lambda h: (not h["new"], -h["score"], h["company"]))
@@ -1066,16 +1066,30 @@ def main(argv=None):
         return 1  # nothing was really checked: send nothing, and let a scheduled run show as failed
     if a.send:
         new = sum(1 for m in res["matches"] if m["new"])
-        if new or a.always or (prof.get("alerts") or {}).get("send_when_quiet"):
+        today = datetime.now().strftime("%Y-%m-%d")
+        quiet_ok = (prof.get("alerts") or {}).get("send_when_quiet") and state.get("sent_on") != today
+        if new or a.always or quiet_ok:
             subject = f"Internship Radar: {new} new" if new else "Internship Radar: nothing new"
             new_rows = sheet_rows([m for m in res["matches"] if m["new"]])
-            for ch in configured(prof):
+            channels, sent = configured(prof), 0
+            for ch in channels:
                 try:
                     print(send(ch, subject, body, a.dry, new_rows))
+                    sent += 1
                 except Exception as e:  # noqa: BLE001
                     print(f"FAILED {ch}: {type(e).__name__}: {e}", file=sys.stderr)
-            if not configured(prof):
+            if not channels:
                 print("No alert channel is set up yet, so nothing was sent. See ALERTS.md.", file=sys.stderr)
+            elif not sent:  # nothing reached you: forget these postings, so the next run sends them again
+                for m in res["matches"]:
+                    if m["new"]:
+                        state["seen"].pop(m["key"], None)
+                write(state_path, state)
+                print("No alert could be sent. These postings will be sent again on the next run. Check your alert settings in ALERTS.md.", file=sys.stderr)
+                return 1
+            elif not a.dry:
+                state["sent_on"] = today
+                write(state_path, state)
         else:
             print("Nothing new, so no alert was sent (set alerts.send_when_quiet to true to get one anyway).")
     return 0

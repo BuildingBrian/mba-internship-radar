@@ -1,12 +1,14 @@
 """Offline tests: python3 -m unittest discover tests   (no network needed)."""
 import email
 import email.policy
+import io
 import json
 import os
 import sys
 import tempfile
 import threading
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -274,6 +276,32 @@ class December(unittest.TestCase):
             srv.server_close()
             radar._wd = real
             radar.WORKDAY.update(gap=gap, wait=wait, refused=0)
+
+    def test_failed_alert_is_sent_again(self):
+        job = radar.job("1", "MBA Product Management Intern, Summer 2027", "San Francisco, CA", "https://x/1", "2026-12-01")
+        real, env = (radar.READERS["greenhouse"], radar.send), dict(os.environ)
+        sent = []
+
+        def broken(*a, **k):
+            raise OSError("mail server said no")
+        try:
+            radar.READERS["greenhouse"] = lambda c, q: [dict(job)]
+            os.environ["RADAR_NTFY_TOPIC"] = "t"
+            with tempfile.TemporaryDirectory() as d, redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                p = os.path.join(d, "my-radar.json")
+                radar.write(p, {"name": "T", "term": "Summer 2027", "roles": ["product management"], "min_score": 1, "alerts": {"channels": [], "send_when_quiet": True},
+                                "companies": [{"name": "Acme", "ats": "greenhouse", "token": "a"}]})
+                radar.send = broken
+                self.assertEqual(radar.main(["scan", "--send", "--profile", p]), 1)
+                radar.send = lambda ch, subject, *a, **k: sent.append(subject) or "ok"
+                for _ in range(3):  # sent once, then quiet for the rest of the day
+                    self.assertEqual(radar.main(["scan", "--send", "--profile", p]), 0)
+                self.assertEqual(sent, ["Internship Radar: 1 new"])
+                self.assertEqual(len(radar.load_tracker(os.path.join(d, "my-tracker.csv"))), 1)
+        finally:
+            radar.READERS["greenhouse"], radar.send = real
+            os.environ.clear()
+            os.environ.update(env)
 
     def test_telegram_is_gone(self):
         self.assertNotIn("telegram", radar.CHANNELS)

@@ -1,11 +1,20 @@
 name: Internship Radar
 on:
   schedule:
-    # Times are UTC. "0 14 * * 1-5" = weekdays 7 AM Pacific (6 AM in winter) / 10 AM Eastern.
-    - cron: "0 14 * * 1-5"
+    # GitHub starts scheduled runs late, often by hours, and sometimes skips one. So this tries three
+    # times overnight for a weekday-morning alert: 9:17 PM, 12:17 AM and 3:17 AM. Each posting is
+    # still sent only once. Days: 0 = Sunday, 1 = Monday ... 5 = Friday.
+    - cron: "17 21 * * 0-4"
+      timezone: "America/Los_Angeles"
+    - cron: "17 0,3 * * 1-5"
+      timezone: "America/Los_Angeles"
   workflow_dispatch: {}
 permissions:
   contents: write
+# One run at a time, so two late runs cannot save over each other.
+concurrency:
+  group: internship-radar
+  cancel-in-progress: false
 jobs:
   scan:
     # The shared template does not run itself; your copy does.
@@ -13,8 +22,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}  # the newest files, including what the last run saved
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Check the job boards and send the digest
@@ -46,5 +57,6 @@ jobs:
           done
           git diff --cached --quiet && { echo "nothing new to save"; exit 0; }
           git commit -m "radar $(date -u +%F)"
-          git pull --rebase
+          # if you edited a file while this ran, your edit wins
+          git pull --rebase -X ours
           git push

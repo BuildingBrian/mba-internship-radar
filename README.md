@@ -5,7 +5,7 @@
 # Internship Radar
 
 A free radar for your MBA internship search. Tell it your industries, roles, dream companies and
-cities. Each morning it checks 165 company job boards, plus your LinkedIn, Handshake and CMG
+cities. Every weekday it checks 165 company job boards, plus your LinkedIn, Handshake and CMG
 alerts, and sends you only the new postings that fit: by email, iMessage, or straight into a
 Google Sheet that doubles as your application tracker.
 
@@ -16,7 +16,7 @@ your own private GitHub repository.
 
 **Get it:**
 - **Recommended:** [Use this template](https://github.com/BuildingBrian/mba-internship-radar/generate) for your own private copy on GitHub. It scans
-  every morning by itself, with nothing to install.
+  every weekday by itself, with nothing to install.
 - [Download the whole folder (zip)](https://github.com/BuildingBrian/mba-internship-radar/archive/refs/heads/main.zip) and open it in Claude Code on your computer.
 - [Download the Claude skill (zip)](https://github.com/BuildingBrian/mba-internship-radar/releases/latest/download/internship-radar-skill.zip) for the Claude app. It builds your profile there;
   the scan itself runs on GitHub or in Claude Code.
@@ -59,8 +59,9 @@ people do both: set it up and customize it in Claude Code, then run it daily on 
    the guide page (the "my-radar.json" tab), commit.
 3. Add your alert secrets: **Settings → Secrets and variables → Actions → New repository secret**
    (names in [ALERTS.md](ALERTS.md)).
-4. **Actions → Internship Radar → Run workflow.** The first digest arrives in about a minute, then
-   every weekday at 7 AM Pacific. Change the time in `.github/workflows/radar.yml` (it is in UTC).
+4. **Actions → Internship Radar → Run workflow.** The first digest arrives in about a minute.
+   After that it runs by itself for every weekday morning. To change the time, edit the schedule
+   lines in `.github/workflows/radar.yml`; the guide page writes them for you.
 
 Dream companies you typed on the guide page start as "check by hand". The first run looks up each
 one's job board and, when it finds one, scans it from then on.
@@ -112,6 +113,9 @@ not company job boards. When Claude finishes it hands you `my-radar.json`; take 
 - **Some boards failed on GitHub?** Workday, which many large companies use, often refuses GitHub's
   servers. The digest names every board it could not read. Run the radar on your own computer to
   reach those.
+- **My alert came late.** GitHub starts scheduled runs when it has room, often hours late. The radar
+  tries three times overnight to make up for that, but some alerts will still arrive during the day.
+  For an exact time, run it on your own computer, or click Run workflow whenever you want a check.
 - **Where is my tracker?** `my-tracker.csv`. New matches are added on every run, and postings that
   were taken down are marked Closed. Your status and notes are never changed.
 - **"No job board could be reached"?** You ran it in the Claude app, whose sandbox can't reach

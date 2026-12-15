@@ -75,7 +75,8 @@ show only what's new.
 
 ## 4. Make it daily
 - **GitHub (no computer needed):** README → "GitHub (daily)". Their copy comes from the template
-  repo; they add `my-radar.json` and the secrets, then Run workflow. The cron line is in UTC.
+  repo; they add `my-radar.json` and the secrets, then Run workflow. GitHub starts scheduled runs late,
+  often by hours, so the workflow tries three times overnight. Never promise an exact time there.
 - **Their Mac (needed for iMessage and the cmg tool):** a daily trigger running
   `cd ~/internship-radar && python3 scripts/radar.py scan --send`, from a Claude desktop scheduled
   task or launchd/cron. The Mac must be on.

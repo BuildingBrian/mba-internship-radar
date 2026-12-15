@@ -3,7 +3,7 @@
     <div class="hero-copy">
       <div class="brand"><span class="scope" aria-hidden="true"></span><span class="eyebrow">For MBA classmates · free</span></div>
       <h1>Internship Radar</h1>
-      <p class="lede">Pick your industries, roles and cities. Each morning the radar checks 165 company job boards plus your LinkedIn, Handshake and CMG alerts, and sends you only the new postings that fit: by email, iMessage, or into a Google Sheet that doubles as your tracker.</p>
+      <p class="lede">Pick your industries, roles and cities. Every weekday the radar checks 165 company job boards plus your LinkedIn, Handshake and CMG alerts, and sends you only the new postings that fit: by email, iMessage, or into a Google Sheet that doubles as your tracker.</p>
       <div class="facts"><span class="fact">13 industries</span><span class="fact">165 boards checked daily</span><span class="fact">+ LinkedIn, Handshake &amp; CMG alerts</span><span class="fact">your own private copy</span></div>
     </div>
     <div class="digest" aria-label="Example morning alert">
@@ -91,7 +91,7 @@
           </div>
           <div id="o-file" role="tabpanel" aria-labelledby="t-file" hidden>
             <pre id="file-text"></pre>
-            <p class="note" id="cron-note"></p>
+            <p class="note" id="cron-note" style="white-space:pre-line"></p>
           </div>
           <div class="btnrow"><button type="button" class="primary" id="copy">Copy</button><span class="ok" id="copied" aria-live="polite"></span></div>
         </div>
@@ -109,7 +109,7 @@
         <h3>Get your copy</h3>
         <p>Everything is on GitHub: <a href="https://github.com/BuildingBrian/mba-internship-radar">github.com/BuildingBrian/mba-internship-radar</a>.</p>
         <ol>
-          <li><b>Daily on GitHub (recommended):</b> click <a href="https://github.com/BuildingBrian/mba-internship-radar/generate">Use this template</a>, make it private, and add your <code>my-radar.json</code>. It scans every morning by itself, with nothing to install.</li>
+          <li><b>Daily on GitHub (recommended):</b> click <a href="https://github.com/BuildingBrian/mba-internship-radar/generate">Use this template</a>, make it private, and add your <code>my-radar.json</code>. It scans every weekday by itself, with nothing to install. GitHub often starts hours late, so it tries three times overnight.</li>
           <li><b>Claude Code:</b> <a href="https://github.com/BuildingBrian/mba-internship-radar/archive/refs/heads/main.zip">download the folder</a>, unzip it, open it in Claude Code on your computer, say "Set up my internship radar".</li>
           <li><b>Claude app:</b> <a href="https://github.com/BuildingBrian/mba-internship-radar/releases/latest/download/internship-radar-skill.zip">download <code>internship-radar-skill.zip</code></a>. Turn on Settings → Capabilities → Code execution and file creation, then go to Customize → Skills → + → Create skill → Upload a skill. It builds your profile; the scan itself runs on GitHub or in Claude Code.</li>
         </ol>
