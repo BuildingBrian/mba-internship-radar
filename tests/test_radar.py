@@ -207,6 +207,16 @@ class December(unittest.TestCase):
         self.assertEqual([c["token"] for c in prof["companies"]], ["spacex", "shield", "stripe"])
         self.assertEqual(radar.follow_moves(prof), [])
 
+    def test_xai_and_cursor_are_one_spacex_entry(self):
+        prof = {"companies": [{"name": "SpaceX", "ats": "greenhouse", "token": "spacex"}, {"name": "SpaceXAI (xAI and Cursor)", "ats": "greenhouse", "token": "spacex", "only": "xAI", "dream": True}]}
+        self.assertEqual(radar.follow_moves(prof), ["SpaceX"])
+        self.assertEqual(prof["companies"], [{"name": "SpaceX", "ats": "greenhouse", "token": "spacex", "dream": True}])
+        self.assertEqual(radar.follow_moves(prof), [])
+        self.assertEqual([radar.find_board(n)["name"] for n in ("xAI", "Cursor")], ["SpaceX", "SpaceX"])
+        ind = radar.load_industries()["industries"]
+        boards = {tuple(sorted((k, str(v)) for k, v in c.items() if k != "name")) for v in ind.values() for c in v["companies"] if c["ats"] != "manual"}
+        self.assertEqual(len(boards), 165)  # the number the README and guide page give
+
     def test_tracker_fills_itself_and_marks_closed(self):
         m = {"new": True, "url": "https://x/1", "company": "Acme", "title": "=Intern", "flags": ["deadline 2027-01-10"], "source": "job board"}
         rows = []

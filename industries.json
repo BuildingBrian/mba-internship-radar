@@ -527,10 +527,9 @@
      "token": "databricks"
     },
     {
-     "name": "SpaceXAI (xAI and Cursor)",
+     "name": "SpaceX",
      "ats": "greenhouse",
-     "token": "spacex",
-     "only": "\\b(SpaceXAI|xAI|Grok|Cursor)\\b"
+     "token": "spacex"
     },
     {
      "name": "Perplexity",
@@ -601,6 +600,11 @@
      "name": "Intercom",
      "ats": "greenhouse",
      "token": "intercom"
+    },
+    {
+     "name": "Replit",
+     "ats": "ashby",
+     "token": "replit"
     }
    ]
   },
@@ -2077,16 +2081,14 @@
    "url": "https://www.uber.com/us/en/careers/"
   },
   "greenhouse:xai": {
-   "name": "SpaceXAI (xAI and Cursor)",
+   "name": "SpaceX",
    "ats": "greenhouse",
-   "token": "spacex",
-   "only": "\\b(SpaceXAI|xAI|Grok|Cursor)\\b"
+   "token": "spacex"
   },
   "ashby:cursor": {
-   "name": "SpaceXAI (xAI and Cursor)",
+   "name": "SpaceX",
    "ats": "greenhouse",
-   "token": "spacex",
-   "only": "\\b(SpaceXAI|xAI|Grok|Cursor)\\b"
+   "token": "spacex"
   },
   "lever:shieldai": {
    "name": "Shield AI",
@@ -2122,6 +2124,11 @@
    "name": "Kimberly-Clark",
    "ats": "manual",
    "url": "https://careers.kimberly-clark.com/"
+  },
+  "greenhouse:spacex": {
+   "name": "SpaceX",
+   "ats": "greenhouse",
+   "token": "spacex"
   }
  }
 }

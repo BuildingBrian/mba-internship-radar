@@ -155,7 +155,7 @@ def greenhouse(c, q):
     d = get_json(f"https://boards-api.greenhouse.io/v1/boards/{c['token']}/jobs?content=true", timeout=60)
     return [job(j["id"], j.get("title"), (j.get("location") or {}).get("name"), j.get("absolute_url"),
                 j.get("first_published") or j.get("updated_at") or "", text(j.get("content")))
-            for j in d.get("jobs", []) if not c.get("only") or re.search(c["only"], f"{j.get('title')} {text(j.get('content'))}")]
+            for j in d.get("jobs", [])]
 
 
 def lever(c, q):
@@ -482,6 +482,9 @@ def links_in(page):
 
 def find_board(name, domain=""):
     """A company entry for my-radar.json: a verified board, or a manual link to check by hand."""
+    for board, now in (load_industries().get("moved") or {}).items():
+        if _norm(board.split(":")[1]) == _norm(name):  # "xAI" and "Cursor" hire through SpaceX
+            return dict(now)
     careers = ""
     if domain:
         d = re.sub(r"^https?://", "", domain).strip("/").split("/")[0]
@@ -565,6 +568,7 @@ def resolve_dreams(prof, limit=10, today=None):
             c.clear()
             c.update({**e, "dream": True})
             found.append(e["name"])
+    prof["companies"] = merge_same(prof["companies"])
     return found
 
 
@@ -575,13 +579,22 @@ def follow_moves(prof):
     moved, names, out = load_industries().get("moved") or {}, [], []
     for c in prof.get("companies", []):
         new = moved.get(f"{c.get('ats')}:{c.get('token')}")
-        if new:
+        if new and {k: v for k, v in c.items() if k != "dream"} != new:
             names.append(new["name"])
             c = {**new, **({"dream": True} if c.get("dream") else {})}
-        if not any(_norm(x["name"]) == _norm(c["name"]) for x in out):
-            out.append(c)
-    prof["companies"] = out
+        out.append(c)
+    prof["companies"] = merge_same(out)
     return names
+
+
+def merge_same(companies):
+    """One entry per company, still a dream company if any copy was."""
+    out = {}
+    for c in companies:
+        first = out.setdefault(_norm(c["name"]), c)
+        if c.get("dream"):
+            first["dream"] = True
+    return list(out.values())
 
 
 def load_industries():
@@ -806,7 +819,7 @@ def scan(prof, state, workers=12):
             continue
         for h in hits:
             if h["url"] and h["url"] in urls:
-                continue  # one job on two companies' lists, such as SpaceX and SpaceXAI
+                continue  # the same job found twice
             urls.add(h["url"])
             key = f"{c['name']}|{h['id']}"
             h["key"], h["new"] = key, key not in seen
