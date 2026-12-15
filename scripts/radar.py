@@ -774,8 +774,9 @@ def update_tracker(rows, res, today):
     """Add new matches and mark postings that were taken down. Your status and notes are never changed.
     Closed means missing from the company's full list on two checks in a row."""
     have, closed = {r["link"] for r in rows if r["link"]}, []
+    first = not any(r["posting"] for r in rows)  # first run with this tracker: bring in everything that is open
     for m in res["matches"]:
-        if m["new"] and m["url"] not in have:
+        if (m["new"] or first) and m["url"] not in have:
             deadline = next((f[9:] for f in m.get("flags") or [] if f.startswith("deadline ")), "")
             rows.append({**dict.fromkeys(TRACK, ""), "found": today, "company": m["company"], "role": m["title"], "link": m["url"],
                          "source": m.get("source", "job board"), "deadline": deadline, "status": "New", "posting": "Open"})

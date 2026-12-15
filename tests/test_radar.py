@@ -211,6 +211,10 @@ class December(unittest.TestCase):
         radar.update_tracker(rows, {"matches": [m], "live": {"Acme": {"https://x/1"}}}, "2026-12-14")
         radar.update_tracker(rows, {"matches": [m], "live": {"Acme": {"https://x/1"}}}, "2026-12-15")
         self.assertEqual((len(rows), rows[0]["deadline"], rows[0]["posting"]), (1, "2027-01-10", "Open"))
+        self.assertEqual(len(rows), 1)
+        old = [{**dict.fromkeys(radar.TRACK, ""), "company": "Acme", "role": "Added by hand", "status": "Applied"}]
+        radar.update_tracker(old, {"matches": [{**m, "new": False}], "live": {}}, "2026-12-14")
+        self.assertEqual([r["role"] for r in old], ["Added by hand", "=Intern"])  # someone who set up in November
         rows[0]["status"] = "Applied"
         self.assertEqual(radar.update_tracker(rows, {"matches": [], "live": {"Acme": {"https://x/2"}}}, "2026-12-16"), [])
         self.assertEqual(radar.update_tracker(rows, {"matches": [], "live": {}}, "2026-12-17"), [])  # board not read: no change
