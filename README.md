@@ -110,9 +110,8 @@ not company job boards. When Claude finishes it hands you `my-radar.json`; take 
 
 ## Common questions
 - **Cost?** Free. GitHub's free plan covers daily runs.
-- **Some boards failed on GitHub?** Workday, which many large companies use, often refuses GitHub's
-  servers. The digest names every board it could not read. Run the radar on your own computer to
-  reach those.
+- **Some boards could not be read?** The digest names each one. The usual cause is a VPN or several
+  checks in a row, mostly on Workday. Turn the VPN off or wait for the next run.
 - **My alert came late.** GitHub starts scheduled runs when it has room, often hours late. The radar
   tries three times overnight to make up for that, but some alerts will still arrive during the day.
   For an exact time, run it on your own computer, or click Run workflow whenever you want a check.

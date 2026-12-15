@@ -220,6 +220,9 @@ def workday_detail(c, j):
     d = get_json(f"{_wd(c)}/wday/cxs/{c['tenant']}/{c['site']}{j['id']}", timeout=45)
     info = d.get("jobPostingInfo") or {}
     j["posted"] = day(info.get("startDate"))
+    places = [info.get("location") or ""] + (info.get("additionalLocations") or [])
+    if any(places):  # the list only says "2 Locations"
+        j["location"] = "; ".join(x for x in places if x)
     return text(info.get("jobDescription"))
 
 
@@ -598,6 +601,67 @@ DEADLINE = re.compile(r"(?:deadline|apply by|applications? (?:close|are due|due)
                       r"[^.\n]{0,40}?((?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2}(?:, ?\d{4})?)", re.I)
 
 
+# --- Places: is a posting in the US or abroad? ------------------------------------
+STATES = "AL AK AZ AR CA CO CT DE FL GA HI IA ID IL IN KS KY LA MA MD ME MI MN MO MS MT NC ND NE NH NJ NM NV NY OH OK OR PA RI SC SD TN TX UT VA VT WA WI WV DC".split()
+US_CITIES = ("san francisco|bay area|palo alto|mountain view|menlo park|san jose|santa clara|sunnyvale|oakland|berkeley|redwood city|san mateo|"
+             "foster city|san carlos|emeryville|fremont|hayward|cupertino|milpitas|burlingame|south san francisco|san bruno|brisbane, ca|los altos|"
+             "new york|nyc|brooklyn|manhattan|jersey city|los angeles|santa monica|culver city|playa vista|el segundo|venice, ca|irvine|hawthorne|long beach|pasadena|costa mesa|"
+             "san diego|seattle|bellevue|redmond|kirkland|boston|somerville|waltham|washington, d\\.?c|arlington|mclean|reston|chicago|austin|"
+             "dallas|houston|denver|boulder|atlanta|miami|philadelphia|pittsburgh|portland|salt lake|lehi|detroit|ann arbor|nashville|raleigh|"
+             "durham|charlotte|phoenix|tempe|scottsdale|las vegas|minneapolis|sf|ny|la")
+US = re.compile(r"\b(united states|usa|u\.s\.a?\.?|us|us-[a-z]{2}|americas|north america)\b|\b(" + US_CITIES + r")\b", re.I)
+STATE_NAMES = ("alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|"
+               "massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|"
+               "oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|west virginia|wisconsin|wyoming|georgia, us")
+US_STATE = re.compile(r"(?:,|;|\||-|/)\s*(" + "|".join(STATES) + r")\b|\b(?i:" + STATE_NAMES + r")\b")
+COUNTRIES = ("afghanistan|albania|algeria|andorra|angola|argentina|armenia|australia|austria|azerbaijan|bahamas|bahrain|bangladesh|barbados|belarus|belgium|belize|benin|"
+             "bolivia|bosnia|botswana|brazil|brasil|brunei|bulgaria|cambodia|cameroon|canada|chile|china|colombia|congo|costa rica|croatia|cuba|cyprus|czech\\w*|denmark|"
+             "dominican republic|ecuador|egypt|el salvador|england|estonia|ethiopia|fiji|finland|france|gabon|germany|deutschland|ghana|greece|guatemala|haiti|honduras|"
+             "hong kong|hungary|iceland|india|indonesia|iraq|ireland|israel|italy|ivory coast|jamaica|japan|jordan|kazakhstan|kenya|korea|kosovo|kuwait|kyrgyzstan|laos|latvia|"
+             "lebanon|libya|liechtenstein|lithuania|luxembourg|macao|macau|madagascar|malaysia|maldives|malta|mauritius|mexico|moldova|monaco|mongolia|montenegro|morocco|"
+             "mozambique|myanmar|namibia|nepal|netherlands|new zealand|nicaragua|nigeria|north macedonia|norway|oman|pakistan|panama|paraguay|peru|philippines|poland|portugal|"
+             "qatar|romania|rwanda|saudi|scotland|senegal|serbia|singapore|slovakia|slovenia|south africa|spain|sri lanka|sweden|switzerland|taiwan|tanzania|thailand|"
+             "trinidad|tunisia|turkey|t[uü]rkiye|uae|united arab emirates|uganda|ukraine|uk|u\\.k\\.|united kingdom|uruguay|uzbekistan|venezuela|vietnam|wales|zambia|zimbabwe")
+FOREIGN = re.compile(
+    r"\b(" + COUNTRIES + r"|tbilisi|almaty|astana|yerevan|baku|tashkent|"
+    r"london|edinburgh|manchester|bristol|cambridge, (uk|england)|oxford|dublin|paris|"
+    r"berlin|munich|münchen|hamburg|cologne|frankfurt|stuttgart|freiburg|z[uü]rich|geneva|lausanne|amsterdam|rotterdam|brussels|madrid|"
+    r"barcelona|lisbon|porto|milan|rome|vienna|warsaw|krakow|kraków|wroc\w+|gdansk|prague|brno|bucharest|cluj\S*|budapest|belgrade|sofia|zagreb|ljubljana|bratislava|"
+    r"athens|istanbul|ankara|stockholm|gothenburg|oslo|copenhagen|helsinki|tallinn|riga|vilnius|kyiv|lviv|europe|emea|eu|"
+    r"tel aviv\S*|jerusalem|haifa|dubai|abu dhabi|riyadh|jeddah|doha|manama|muscat|amman|beirut|cairo|casablanca|nairobi|lagos|accra|cape town|johannesburg|bangalore|bengaluru|hyderabad|"
+    r"mumbai|delhi|gurugram|gurgaon|noida|pune|chennai|kolkata|ahmedabad|karachi|lahore|islamabad|dhaka|colombo|tokyo|osaka|seoul|beijing|shanghai|shenzhen|hangzhou|guangzhou|taipei|"
+    r"hsinchu|hanoi|ho chi minh\S*|bangkok|jakarta|kuala lumpur|penang|manila|cebu|apac|apj|anz|sydney|melbourne|canberra|perth|adelaide|"
+    r"brisbane, (au|australia|qld)|auckland|wellington, (nz|new zealand)|toronto|vancouver, (bc|canada)|vancouver|montr[eé]al|ottawa|waterloo|calgary|edmonton|ontario|quebec|british columbia|alberta|mexico city|guadalajara|monterrey|latam|"
+    r"s[aã]o paulo|rio de janeiro|buenos aires|santiago|bogot[aá]|medell[ií]n|san jos[eé], costa rica|lima|quito|montevideo)\b", re.I)
+# Two-letter codes that are both a US state and a country: "Berlin, DE", "Tel Aviv, IL", "Pune, IN", "Toronto, ON, CA"
+BOTH_CODES = re.compile(r"(?:,|-|/)\s*(DE|IL|IN|CA|CO|MA|AL|PA|AR|GA|ID|MD|ME|MN|MT|NC|NE|SC|SD|VA)\b")
+ALSO_US = re.compile(r"\b(dublin|cambridge|manchester|paris|athens|rome|vienna|london|oxford|melbourne|lima|toronto|vancouver|waterloo|geneva|milan|florence|bristol|berlin|jordan|lebanon|peru|mexico|cuba|panama|poland|new mexico|"
+                     r"hamburg|warsaw|moscow|odessa|santiago|ontario|perth|frankfurt|stuttgart|cologne|lisbon|madrid|amsterdam|rotterdam|brussels|sofia|porto|calgary|quito)\b", re.I)
+
+
+def in_us(loc):
+    """True, False, or None when the posting does not say."""
+    l = (loc or "").strip()
+    if not l:
+        return None
+    found = [_segment(x) for x in re.split(r";|\||•|\n", l) if x.strip()]
+    return True if True in found else False if False in found else None
+
+
+def _segment(x):
+    """One place, such as "Austin, TX" or "Berlin, DE"."""
+    if US.search(x):
+        return True
+    abroad, state = FOREIGN.search(x), US_STATE.search(x)
+    if abroad and state:  # "Paris, TX" and "Dublin, CA" are in the US; "Berlin, BE, DE" and "Pune, IN" are not
+        code = BOTH_CODES.search(x)
+        if not code:
+            return True
+        others = [w for w in re.findall(r"[^,/]+", x)[1:] if w.strip().upper() != code.group(1)]
+        return bool(ALSO_US.search(x)) and not others and not re.fullmatch(r"\s*(berlin|hamburg|cologne|frankfurt|stuttgart|toronto|vancouver|waterloo|ontario|calgary)\s*,\s*(DE|CA)\s*", x, re.I)
+    return True if state else False if abroad else None
+
+
 def expand_locations(locs, industries):
     alias = {k.lower(): v for k, v in industries.get("locations", {}).items()}
     out = []
@@ -657,7 +721,11 @@ def score(j, company, prof, ctx):
     locs = ctx["locs"]
     jl = j["location"].lower()
     if locs:
-        if any(l in jl for l in locs) or ("remote" in locs and "remote" in jl):
+        # "Remote, Poland" or "Cambridge, UK" is not a match for Remote or Boston, unless you named a place abroad
+        abroad = in_us(j["location"]) is False and not any(l in jl and in_us(l) is False for l in locs)
+        if abroad:
+            s -= 35
+        elif any(l in jl for l in locs) or ("remote" in locs and "remote" in jl):
             s += 10
         elif jl and not re.search(r"\d+ locations|multiple locations|remote|^(united states|usa|us)$", jl.strip()):
             s -= 35

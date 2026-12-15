@@ -303,6 +303,21 @@ class December(unittest.TestCase):
             os.environ.clear()
             os.environ.update(env)
 
+    def test_remote_abroad_is_not_remote(self):
+        ind = radar.load_industries()
+        def points(where, wanted):
+            ctx = {"year": "2027", "roles": radar.role_patterns(["operations"], ind), "avoid": None, "locs": radar.expand_locations(wanted, ind)}
+            r = radar.score(radar.job("1", "Operations MBA Intern, Summer 2027", where, "https://x/1"), {"name": "A"}, {"degree": "MBA"}, ctx)
+            return r[0]
+        mine = ["San Francisco Bay Area", "Boston", "Remote"]
+        good = points("San Francisco, CA", mine)
+        for where in ("Remote - US", "Cambridge, MA", "London, UK; San Francisco, CA", "Remote"):
+            self.assertEqual(points(where, mine), good, where)
+        for where in ("Poland, Remote", "Cambridge, UK", "Remote; India", "Maidenhead, United Kingdom"):
+            self.assertLess(points(where, mine), 55, where)
+        self.assertEqual(points("London, UK", ["London"]), good)  # a place abroad you asked for
+        self.assertEqual(points("2 Locations", mine), good - 10)
+
     def test_telegram_is_gone(self):
         self.assertNotIn("telegram", radar.CHANNELS)
 
